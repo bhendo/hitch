@@ -170,6 +170,7 @@ It leaves the permission mode, hooks and plugins at Claude Code's defaults.
 - the hitch context, with `+bedrock` when the session runs on Bedrock;
 - the directory and git branch;
 - the model and effort level;
+- the advisor's model while the [advisor](https://code.claude.com/docs/en/advisor) is on. Claude Code doesn't give a status line the advisor, so the script reads it from the session's transcript, where a change made with `/advisor`, or by resuming a session, shows when you next send a prompt. The advisor isn't available on Bedrock, so it doesn't show there even with `advisorModel` set;
 - how full the context is, measured against the auto-compact window;
 - how many prompts you've typed;
 - how long the prompt cache stays warm;
