@@ -3,12 +3,12 @@
 # stdin, prints one line.
 #
 # Segments, left to right:
-#   hitch context │ dir · branch │ model effort │ context window │ turns │ prompt cache │ rate limits or cost
+#   hitch context │ dir · branch │ model effort │ advisor │ context window │ turns │ prompt cache │ rate limits or cost
 #
 # On a narrow terminal the least important segments are dropped, in this
-# order: turns, prompt cache, branch, dir, model.
+# order: turns, prompt cache, branch, dir, model and advisor.
 #
-# Needs jq and git; uses rg, if installed, to count turns faster.
+# Needs jq and git; uses rg, if installed, to search the transcript faster.
 # Runs under bash 3.2 (macOS) and bash 5 (Linux); avoid 4+-only features.
 
 # The jq eval below assigns the input variables, out of shellcheck's sight.
@@ -184,24 +184,51 @@ ctx_seg() {
   printf '%s' "$seg"
 }
 
+# transcript_lines TEXT TRANSCRIPT → the transcript's lines that contain
+# TEXT, nothing if there is no transcript. The search narrows the file to
+# candidate lines before jq parses them; on a 24 MB transcript rg takes ~15 ms
+# where macOS grep takes ~200 ms. TEXT assumes compact JSON, which is how
+# Claude Code writes the file.
+transcript_lines() {
+  [ -f "$2" ] || return
+  if command -v rg >/dev/null 2>&1; then
+    rg --no-config -aF -- "$1" "$2" 2>/dev/null
+  else
+    grep -F -- "$1" "$2" 2>/dev/null
+  fi
+}
+
 # turn_count TRANSCRIPT → number of prompts you typed, or "" for none.
 # Claude Code tags each entry you type with origin.kind "human". Task
 # notifications, ! commands and their output, slash commands and compact
 # summaries are user entries too, but untagged. origin is undocumented: if it
-# goes away this segment disappears rather than showing a wrong count. The
-# search narrows the file to candidate lines before jq parses them; on a 24 MB
-# transcript rg takes ~15 ms where macOS grep takes ~200 ms. The pattern
-# assumes compact JSON, which is how Claude Code writes the file.
+# goes away this segment disappears rather than showing a wrong count.
 turn_count() {
-  local n search="grep -F"
-  [ -f "$1" ] || return
-  command -v rg >/dev/null 2>&1 && search="rg --no-config -aF"
-  n=$($search '"kind":"human"' "$1" 2>/dev/null | jq -n '
+  local n
+  n=$(transcript_lines '"kind":"human"' "$1" | jq -n '
     [inputs | select(.type == "user"
                      and .origin.kind == "human"
                      and (.isSidechain // false | not)
                      and (.isMeta // false | not))] | length' 2>/dev/null)
   [ "${n:-0}" != 0 ] && printf '%s' "$n"
+}
+
+# advisor_model TRANSCRIPT → the advisor's model, such as "Fable 5.2", while
+# it's on, or "" for none. The status line JSON has no advisor field (Claude
+# Code 2.1.348). Instead, when it next sends a request after the advisor was
+# turned on or off, or after a resume, Claude Code records an advisor_tool
+# attachment in the transcript, and the latest one holds. Like origin, it is
+# undocumented: if it goes away this segment disappears. The model id loses
+# its control characters, then claude-<family>-<major>[-<minor>][-<date>]
+# reads "<Family> <major>.<minor>".
+advisor_model() {
+  transcript_lines '"type":"advisor_tool"' "$1" | jq -rn '
+    [inputs | select(.attachment.type? == "advisor_tool")] | .[-1] // empty | .attachment
+    | select(.available == true) | .model | strings | gsub("[[:cntrl:]]"; "")
+    | (capture("^claude-(?<family>[a-z]+)-(?<major>[0-9]+)(-(?<minor>[0-9]{1,2}))?(-[0-9]{8})?$")
+       | (.family[:1] | ascii_upcase) + .family[1:] + " " + .major
+         + (if .minor then "." + .minor else "" end))
+      // .' 2>/dev/null
 }
 
 # cache_seg WARM EXPIRES_AT TTL → "● 25m" while warm, "○" once cold.
@@ -278,6 +305,10 @@ if [ -n "$cwd" ]; then
 fi
 
 [ -n "$model" ] && seg 1 "$SEP" "${BLUE}✦ ${model}${RESET}${effort:+ ${GREY}${effort}${RESET}}"
+
+# The advisor's model, only while it's on.
+advisor=$(advisor_model "$transcript")
+[ -n "$advisor" ] && seg 1 "$SEP" "${GREY}advisor${RESET} ${BLUE}${advisor}${RESET}"
 
 [ -n "$used_pct" ] && seg 0 "$SEP" "$(ctx_seg "$used_pct" "$total_in" "$total_out")"
 
