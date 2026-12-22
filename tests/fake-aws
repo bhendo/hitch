@@ -1,0 +1,36 @@
+#!/bin/sh
+# A stand-in for the AWS CLI in hitch's tests (ADR-026). hitch runs it with
+# HOME set, so a test's own home directory holds its script and its record:
+#
+#   $HOME/fake-aws/stdout.N, stderr.N, exit.N   what run N prints and returns
+#   $HOME/fake-aws/hang                         if present, every run hangs
+#
+# and each run N records how it was run:
+#
+#   args.N    one argument per line
+#   env.N     its environment, sorted, without what the shell adds for itself
+#   cwd.N     its working directory
+#   config.N  the contents of $AWS_CONFIG_FILE
+#   input.N   the contents of a file:// argument's file
+#   stdin.N   what it could read from its standard input
+dir="$HOME/fake-aws"
+mkdir -p "$dir"
+n=$(($(cat "$dir/count" 2>/dev/null || echo 0) + 1))
+echo "$n" > "$dir/count"
+for arg in "$@"; do
+    printf '%s\n' "$arg"
+done > "$dir/args.$n"
+env | grep -v -e '^PWD=' -e '^OLDPWD=' -e '^SHLVL=' -e '^_=' | sort > "$dir/env.$n"
+pwd > "$dir/cwd.$n"
+[ -f "$AWS_CONFIG_FILE" ] && cat "$AWS_CONFIG_FILE" > "$dir/config.$n"
+for arg in "$@"; do
+    case "$arg" in
+        file://*) cat "${arg#file://}" > "$dir/input.$n" ;;
+    esac
+done
+cat > "$dir/stdin.$n"
+# `exec`, so that killing this process kills the sleep and closes its pipes.
+[ -f "$dir/hang" ] && exec sleep 30
+[ -f "$dir/stdout.$n" ] && cat "$dir/stdout.$n"
+[ -f "$dir/stderr.$n" ] && cat "$dir/stderr.$n" >&2
+exit "$(cat "$dir/exit.$n" 2>/dev/null || echo 0)"

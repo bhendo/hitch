@@ -1,0 +1,4 @@
+# Pins the Rust toolchain for rustup users. Keep in step with mise.toml.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]

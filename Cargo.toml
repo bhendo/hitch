@@ -1,0 +1,26 @@
+[package]
+name = "hitch"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+description = "Start AI coding agents with a per-context config directory and AWS identity"
+publish = false
+
+[dependencies]
+# Config file parsing.
+serde = { version = "1.0.230", features = ["derive"] }
+# The cached credentials, what the AWS CLI prints, and `credential_process`
+# output (ADR-003).
+serde_json = { version = "1.0.157", default-features = false, features = ["std"] }
+toml = { version = "1.2.3", default-features = false, features = ["std", "serde", "parse"] }
+# Adding contexts and SSO sessions to the config file while keeping its
+# comments and layout (ADR-020). It shares `toml`'s parser crates, and adds
+# only itself and `toml_writer`.
+toml_edit = { version = "0.25.21", default-features = false, features = ["parse", "display"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

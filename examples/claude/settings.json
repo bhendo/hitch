@@ -1,0 +1,17 @@
+{
+  "env": {
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
+    "DISABLE_ERROR_REPORTING": "1"
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "autoCompactWindow": 600000,
+  "showThinkingSummaries": true,
+  "statusLine": {
+    "type": "command",
+    "command": "bash ~/.config/hitch/statusline.sh",
+    "refreshInterval": 60
+  }
+}

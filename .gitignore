@@ -1,0 +1,8 @@
+/target
+# A local, uncommitted probe of hitch against live AWS, with a real config.
+/probe/
+
+# Claude Code
+.claude/worktrees
+.claude/settings.local.json
+CLAUDE.local.md
